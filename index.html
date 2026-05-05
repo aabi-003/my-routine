@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Routine">
+<meta name="description" content="Your personal daily routine assistant">
+<link rel="manifest" href="manifest.json">
+<title>My Daily Routine</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --bg:#0f0f1a; --surface:#1a1a2e; --card:#22223b;
+  --accent:#c77dff; --accent2:#7b5ea7;
+  --text:#e8e8f0; --muted:#8888aa;
+  --border:rgba(199,125,255,0.15);
+  --user-bubble:#3a1f5c; --bot-bubble:#1e1e35;
+  --green:#3a7a33; --green-bg:rgba(58,122,51,0.15);
+}
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); height:100dvh; display:flex; flex-direction:column; overflow:hidden; }
+
+.screen { display:none; flex-direction:column; height:100%; }
+.screen.active { display:flex; }
+
+.header { background:var(--surface); border-bottom:1px solid var(--border); padding:10px 14px; display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.header-icon { width:36px;height:36px; background:linear-gradient(135deg,#c77dff,#7b5ea7); border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:17px; flex-shrink:0; }
+.header-info { flex:1; min-width:0; }
+.header-name { font-weight:600; font-size:14px; }
+.header-sub { font-size:11px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.header-actions { display:flex; gap:6px; }
+.hbtn { background:none; border:1px solid var(--border); color:var(--accent); border-radius:8px; padding:5px 10px; font-size:11px; cursor:pointer; font-family:inherit; }
+.hbtn:active { background:rgba(199,125,255,0.1); }
+
+.prog-wrap { background:var(--surface); padding:7px 14px 9px; flex-shrink:0; border-bottom:1px solid var(--border); }
+.prog-labels { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:4px; }
+.prog-track { background:rgba(255,255,255,0.08); border-radius:10px; height:4px; overflow:hidden; }
+.prog-fill { height:100%; background:linear-gradient(90deg,#7b5ea7,#c77dff); border-radius:10px; transition:width 0.5s ease; }
+
+.chat-area { flex:1; overflow-y:auto; padding:14px 12px; display:flex; flex-direction:column; gap:9px; scroll-behavior:smooth; }
+.chat-area::-webkit-scrollbar { width:3px; }
+.chat-area::-webkit-scrollbar-thumb { background:var(--accent2); border-radius:4px; }
+
+.msg-row { display:flex; gap:7px; align-items:flex-end; }
+.msg-row.user { flex-direction:row-reverse; }
+.avatar { width:28px;height:28px; border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:13px; flex-shrink:0; }
+.avatar.bot { background:var(--accent2); }
+.avatar.user { background:#3a1f5c; }
+.bubble { max-width:80%; padding:9px 13px; border-radius:16px; font-size:13.5px; line-height:1.55; word-break:break-word; }
+.bubble.bot { background:var(--bot-bubble); border:1px solid var(--border); border-bottom-left-radius:4px; }
+.bubble.user { background:var(--user-bubble); border-bottom-right-radius:4px; }
+
+.step-card { background:rgba(199,125,255,0.07); border:1px solid var(--border); border-radius:11px; padding:9px 11px; margin-top:7px; display:flex;gap:9px;align-items:center; }
+.step-num { width:24px;height:24px; background:var(--accent2); border-radius:50%; display:flex;align-items:center;justify-content:center; font-size:11px;font-weight:600; flex-shrink:0; color:#fff; }
+.step-num.done { background:var(--green); }
+.step-num.active { background:var(--accent); color:#1a0030; }
+.step-info-title { font-weight:600; font-size:13px; }
+.step-info-sub { font-size:11px; color:var(--muted); margin-top:2px; }
+
+.quick-wrap { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px; flex-shrink:0; }
+.qbtn { background:var(--card); border:1px solid var(--border); color:var(--accent); border-radius:18px; padding:7px 13px; font-size:12px; font-family:inherit; cursor:pointer; white-space:nowrap; }
+.qbtn:active { background:rgba(199,125,255,0.15); }
+
+.input-bar { background:var(--surface); border-top:1px solid var(--border); padding:9px 11px; display:flex;gap:7px;align-items:flex-end; flex-shrink:0; }
+.input-field { flex:1; background:var(--card); border:1px solid var(--border); border-radius:18px; padding:9px 14px; color:var(--text); font-size:13.5px; font-family:inherit; outline:none; resize:none; max-height:90px; line-height:1.4; }
+.input-field:focus { border-color:var(--accent); }
+.input-field::placeholder { color:var(--muted); }
+.send-btn { width:40px;height:40px; background:linear-gradient(135deg,#c77dff,#7b5ea7); border:none; border-radius:50%; cursor:pointer; display:flex;align-items:center;justify-content:center; flex-shrink:0; }
+.send-btn svg { width:17px;height:17px;fill:white; }
+.send-btn:active { transform:scale(0.93); }
+
+.typing { display:flex;gap:4px;padding:4px 2px;align-items:center; }
+.typing span { width:5px;height:5px;background:var(--muted);border-radius:50%;animation:bounce 1.2s infinite; }
+.typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+.edit-screen-header { background:var(--surface); border-bottom:1px solid var(--border); padding:12px 16px; display:flex;align-items:center;gap:12px; flex-shrink:0; }
+.back-btn { background:none;border:1px solid var(--border);color:var(--accent);border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;font-family:inherit; }
+.edit-title { font-size:15px;font-weight:600;flex:1; }
+.add-btn { background:var(--accent2);border:none;color:white;border-radius:8px;padding:6px 14px;font-size:12px;cursor:pointer;font-family:inherit; }
+
+.edit-list { flex:1;overflow-y:auto;padding:12px; display:flex;flex-direction:column;gap:8px; }
+.edit-list::-webkit-scrollbar{width:3px}
+.edit-list::-webkit-scrollbar-thumb{background:var(--accent2);border-radius:4px}
+
+.edit-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:11px 13px; }
+.edit-card-top { display:flex;align-items:center;gap:8px;margin-bottom:8px; }
+.edit-emoji-btn { font-size:20px;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px 8px; }
+.edit-card-fields { display:grid;grid-template-columns:1fr 1fr;gap:6px; }
+.edit-field { background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px;color:var(--text);font-size:12px;font-family:inherit;outline:none;width:100%; }
+.edit-field:focus { border-color:var(--accent); }
+.edit-field.full { grid-column:1/-1; }
+.edit-card-btns { display:flex;gap:6px;margin-top:8px;flex-wrap:wrap; }
+.del-btn { background:rgba(226,75,74,0.15);border:1px solid rgba(226,75,74,0.3);color:#f09595;border-radius:7px;padding:5px 12px;font-size:11px;cursor:pointer;font-family:inherit; }
+.mv-btn { background:rgba(199,125,255,0.1);border:1px solid var(--border);color:var(--accent);border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer;font-family:inherit; }
+
+.save-all-bar { background:var(--surface);border-top:1px solid var(--border);padding:12px 16px;flex-shrink:0; }
+.save-all-btn { width:100%;background:linear-gradient(135deg,#c77dff,#7b5ea7);border:none;color:white;border-radius:12px;padding:13px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer; }
+.save-all-btn:active{transform:scale(0.98)}
+
+.modal-overlay { display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;align-items:center;justify-content:center;padding:20px; }
+.modal-overlay.open{display:flex}
+.modal { background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;width:100%;max-width:340px; }
+.modal h3 { font-size:15px;margin-bottom:14px; }
+.modal-fields { display:flex;flex-direction:column;gap:8px; }
+.modal-field { background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;outline:none;width:100%; }
+.modal-field:focus{border-color:var(--accent)}
+.modal-btns { display:flex;gap:8px;margin-top:16px; }
+.modal-cancel { flex:1;background:none;border:1px solid var(--border);color:var(--muted);border-radius:10px;padding:10px;font-family:inherit;cursor:pointer; }
+.modal-ok { flex:2;background:linear-gradient(135deg,#c77dff,#7b5ea7);border:none;color:white;border-radius:10px;padding:10px;font-family:inherit;font-weight:600;cursor:pointer; }
+
+.toast { position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:#3a7a33;color:white;padding:10px 22px;border-radius:20px;font-size:13px;opacity:0;transition:all 0.3s;z-index:200;pointer-events:none;white-space:nowrap; }
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>➕ Add New Step</h3>
+    <div class="modal-fields">
+      <input class="modal-field" id="m-emoji" placeholder="Emoji (e.g. 🏃)" maxlength="4">
+      <input class="modal-field" id="m-title" placeholder="Step name (required)">
+      <input class="modal-field" id="m-time" placeholder="Time (e.g. 7:00 AM)">
+      <input class="modal-field" id="m-dur" placeholder="Duration (e.g. 30 min)">
+      <textarea class="modal-field" id="m-tip" placeholder="Tip or description" rows="2" style="resize:none"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-ok" onclick="addStep()">Add Step</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHAT SCREEN -->
+<div class="screen active" id="chat-screen">
+  <div class="header">
+    <div class="header-icon">🗓️</div>
+    <div class="header-info">
+      <div class="header-name">Daily Routine Bot</div>
+      <div class="header-sub" id="header-sub">Loading...</div>
+    </div>
+    <div class="header-actions">
+      <button class="hbtn" onclick="showEdit()">✏️ Edit</button>
+      <button class="hbtn" onclick="resetRoutine()">↺</button>
+    </div>
+  </div>
+  <div class="prog-wrap">
+    <div class="prog-labels"><span id="prog-text">0 of 0</span><span id="prog-pct">0%</span></div>
+    <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  </div>
+  <div class="chat-area" id="chat"></div>
+  <div class="quick-wrap" id="qwrap"></div>
+  <div class="input-bar">
+    <textarea class="input-field" id="inp" placeholder="Ask about your routine..." rows="1"
+      onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+    <button class="send-btn" onclick="sendMsg()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- EDIT SCREEN -->
+<div class="screen" id="edit-screen">
+  <div class="edit-screen-header">
+    <button class="back-btn" onclick="showChat()">← Back</button>
+    <div class="edit-title">✏️ My Routine</div>
+    <button class="add-btn" onclick="openModal()">+ Add</button>
+  </div>
+  <div class="edit-list" id="edit-list"></div>
+  <div class="save-all-bar">
+    <button class="save-all-btn" onclick="saveAll()">💾 Save All Changes</button>
+  </div>
+</div>
+
+<script>
+var DEFAULT = [
+  {id:1, emoji:"🙏", title:"Fajar Prayer",          time:"5:00 AM",  duration:"15 min",  tip:"Start your day with Fajar prayer. Wake up, perform wudu, and pray with full focus. This sets a blessed and peaceful tone for the entire day. Alhamdulillah!"},
+  {id:2, emoji:"⏰", title:"Wake Up",               time:"8:00 AM",  duration:"15 min",  tip:"Wake up refreshed. Drink a glass of water immediately, stretch gently, and resist checking your phone for the first few minutes. Ease into the day."},
+  {id:3, emoji:"🥣", title:"Breakfast",             time:"8:30 AM",  duration:"60 min",  tip:"Have a nutritious breakfast between 8:30 and 9:30. Include protein, complex carbs, and fruit. Never skip — it fuels your brain and body for the morning ahead."},
+  {id:4, emoji:"🚶", title:"Morning Walk",          time:"9:30 AM",  duration:"60 min",  tip:"Walk at a comfortable pace from 9:30 to 10:30. Focus on breathing, enjoy the fresh air. Walking improves digestion, boosts mood, and clears the mind."},
+  {id:5, emoji:"🚿", title:"Washroom & Freshen Up", time:"10:30 AM", duration:"60 min",  tip:"Take your time to freshen up and get ready between 10:30 and 11:30. Feeling clean and well-groomed gives you confidence and mental energy for the day."},
+  {id:6, emoji:"📚", title:"Study Session",         time:"12:00 PM", duration:"90 min",  tip:"Deep focus study from 12:00 to 1:30. Put your phone away, sit at your desk, and work through your most important material. No distractions — this is your power hour!"},
+  {id:7, emoji:"🙏", title:"Duhar Prayer",          time:"2:00 PM",  duration:"15 min",  tip:"Take a midday break for Duhar prayer at 2:00 PM. Perform wudu, pray with full concentration. It refreshes your mind and spirit for the afternoon ahead."},
+  {id:8, emoji:"🍽️", title:"Lunch",                 time:"3:00 PM",  duration:"60 min",  tip:"Have a balanced lunch from 3:00 to 4:00. Don't overeat — a very heavy lunch causes afternoon sluggishness. Eat slowly, enjoy your meal, and stay hydrated."},
+  {id:9, emoji:"😴", title:"Afternoon Nap",         time:"4:00 PM",  duration:"60 min",  tip:"A 20–60 minute nap from 4:00 to 5:00 is scientifically proven to boost alertness and performance. Set an alarm so you don't oversleep into Asar time."},
+  {id:10,emoji:"🙏", title:"Asar Prayer",           time:"5:30 PM",  duration:"15 min",  tip:"Asar prayer marks the transition to the evening. Pray at its earliest time with full focus. Reflect on your progress and make dua for the rest of your day."},
+  {id:11,emoji:"☕", title:"Evening Tea",           time:"5:30 PM",  duration:"30 min",  tip:"Relax with a cup of tea from 5:30 to 6:00. Use this time to unwind, chat with family, or simply enjoy the peaceful quiet of the early evening."},
+  {id:12,emoji:"🙏", title:"Maghrib Prayer",        time:"6:00 PM",  duration:"15 min",  tip:"Pray Maghrib at the earliest time. This prayer is brief but powerful — recite with full concentration and gratitude for completing another day."},
+  {id:13,emoji:"📱", title:"Screen Time",           time:"7:00 PM",  duration:"60 min",  tip:"Dedicated screen time from 7:00 to 8:00 — social media, YouTube, entertainment. Keeping it to this one-hour window prevents late-night scrolling and protects your sleep."},
+  {id:14,emoji:"🙏", title:"Isha Prayer",           time:"8:30 PM",  duration:"15 min",  tip:"Pray Isha at 8:30 PM. This is the last obligatory prayer of the day — pray with gratitude. After this, begin winding down all stressful activities."},
+  {id:15,emoji:"🍛", title:"Dinner",                time:"8:40 PM",  duration:"80 min",  tip:"Have a light to moderate dinner from 8:40 to 10:00. Avoid very heavy meals this late. Eat with family if possible — shared meals are good for the soul and relationships."},
+  {id:16,emoji:"🚶", title:"Evening Walk",          time:"10:00 PM", duration:"60 min",  tip:"A calm walk after dinner until 11:00 is excellent for digestion and mental clarity. Walk slowly, breathe deeply, and let your mind decompress from the day."},
+  {id:17,emoji:"🫖", title:"Attendant Tea",         time:"11:30 PM", duration:"30 min",  tip:"Wind-down tea time from 11:30 to midnight. No screens, no stress — just relax. This is your buffer before sleep. Read Quran, make dua, or simply sit quietly."},
+  {id:18,emoji:"🌙", title:"Sleep",                 time:"12:00 AM", duration:"6 hrs",   tip:"Aim for 6 hours of quality sleep from midnight to 6:00 AM for Fajar. Make sure your room is dark and cool. Recite your night adhkar and sleep on your right side."}
+];
+
+var ROUTINE = [];
+var done = [];
+var convoHistory = [];
+
+function today(){ return new Date().toISOString().split('T')[0]; }
+
+function load(){
+  try { ROUTINE = JSON.parse(localStorage.getItem('routine')) || JSON.parse(JSON.stringify(DEFAULT)); } catch(e){ ROUTINE = JSON.parse(JSON.stringify(DEFAULT)); }
+  try { done = JSON.parse(localStorage.getItem('progress_'+today())) || []; } catch(e){ done = []; }
+}
+function saveR(){ localStorage.setItem('routine', JSON.stringify(ROUTINE)); }
+function saveP(){ localStorage.setItem('progress_'+today(), JSON.stringify(done)); }
+
+// Convert "5:00 AM" / "12:00 PM" / "12:00 AM" to total minutes since midnight
+function timeToMins(timeStr){
+  if(!timeStr || timeStr==='—') return -1;
+  var m = timeStr.trim().match(/^(\d+):(\d+)\s*(AM|PM)$/i);
+  if(!m) return -1;
+  var h = parseInt(m[1]), min = parseInt(m[2]), period = m[3].toUpperCase();
+  if(period==='AM'){ if(h===12) h=0; }
+  else { if(h!==12) h+=12; }
+  return h*60+min;
+}
+
+function nowMins(){
+  var n=new Date(); return n.getHours()*60+n.getMinutes();
+}
+
+// Auto-detect which step should be active right now based on clock
+// Each step owns time from its start until the next step's start
+function getStepForCurrentTime(){
+  var now = nowMins();
+  var mapped = ROUTINE.map(function(s){ return {step:s, start:timeToMins(s.time)}; });
+  // find last step whose start <= now
+  var best = null;
+  for(var i=0; i<mapped.length; i++){
+    if(mapped[i].start !== -1 && mapped[i].start <= now){
+      best = mapped[i].step;
+    }
+  }
+  // Handle steps past midnight (sleep etc.) - if now is very early (0-6am) check for those
+  if(!best){
+    // wrap-around: find last step in the list
+    for(var j=mapped.length-1; j>=0; j--){
+      if(mapped[j].start !== -1){ best = mapped[j].step; break; }
+    }
+  }
+  return best;
+}
+
+// Auto-mark all steps that should already be done by current time
+function autoMarkPastSteps(){
+  var now = nowMins();
+  ROUTINE.forEach(function(s){
+    var start = timeToMins(s.time);
+    if(start === -1) return;
+    // Find the next step's start time to know when this step ends
+    var idx = ROUTINE.indexOf(s);
+    var nextStart = -1;
+    for(var i=idx+1; i<ROUTINE.length; i++){
+      var ns = timeToMins(ROUTINE[i].time);
+      if(ns !== -1){ nextStart = ns; break; }
+    }
+    // Mark as done if its window has completely passed
+    var stepEnded = nextStart !== -1 ? now >= nextStart : false;
+    if(stepEnded && done.indexOf(s.id)===-1){
+      done.push(s.id);
+    }
+  });
+  saveP();
+}
+
+function getCurrentStep(){
+  // Time-aware: return the step that matches current time and isn't done
+  var timeCurrent = getStepForCurrentTime();
+  // If that step is already marked done, find the next undone one
+  if(timeCurrent && done.indexOf(timeCurrent.id)===-1) return timeCurrent;
+  // Otherwise fall back to first undone step after current time
+  var now = nowMins();
+  var undone = ROUTINE.filter(function(s){ return done.indexOf(s.id)===-1; });
+  if(undone.length===0) return null;
+  // Find undone step closest to now
+  var future = undone.filter(function(s){ return timeToMins(s.time) >= now; });
+  if(future.length>0) return future[0];
+  return undone[0];
+}
+
+function updateProgress(){
+  var total = ROUTINE.length, n = done.length;
+  var pct = total ? Math.round(n/total*100) : 0;
+  document.getElementById('prog-fill').style.width = pct+'%';
+  document.getElementById('prog-text').textContent = n+' of '+total+' steps';
+  document.getElementById('prog-pct').textContent = pct+'%';
+  var cur = getCurrentStep();
+  var timeNow = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('header-sub').textContent = n===total ? 'All done today! 🎉' : cur ? timeNow+' · Now: '+cur.title : 'Loading...';
+}
+setInterval(function(){ updateProgress(); }, 60000);
+
+function addMsg(role, content, isHTML){
+  var chat = document.getElementById('chat');
+  var row = document.createElement('div'); row.className = 'msg-row '+role;
+  var av = document.createElement('div'); av.className = 'avatar '+role; av.textContent = role==='bot'?'🗓️':'👤';
+  var bub = document.createElement('div'); bub.className = 'bubble '+role;
+  if(isHTML) bub.innerHTML = content; else bub.textContent = content;
+  row.appendChild(av); row.appendChild(bub);
+  chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
+}
+
+function showTyping(){
+  var chat = document.getElementById('chat');
+  var row = document.createElement('div'); row.className='msg-row bot'; row.id='tr';
+  var av = document.createElement('div'); av.className='avatar bot'; av.textContent='🗓️';
+  var bub = document.createElement('div'); bub.className='bubble bot';
+  bub.innerHTML='<div class="typing"><span></span><span></span><span></span></div>';
+  row.appendChild(av); row.appendChild(bub); chat.appendChild(row); chat.scrollTop=chat.scrollHeight;
+}
+function removeTyping(){ var t=document.getElementById('tr'); if(t)t.remove(); }
+
+function buildCard(step, status){
+  return '<div class="step-card"><div class="step-num '+status+'">'+(status==='done'?'✓':step.id)+'</div><div><div class="step-info-title">'+step.emoji+' '+step.title+'</div><div class="step-info-sub">'+step.time+' &middot; '+step.duration+'</div></div></div>';
+}
+
+function setQuick(opts){
+  var wrap = document.getElementById('qwrap'); wrap.innerHTML='';
+  opts.forEach(function(o){
+    var b = document.createElement('button'); b.className='qbtn'; b.textContent=o;
+    b.onclick=function(){ processInput(o); }; wrap.appendChild(b);
+  });
+}
+
+function isDoneMsg(txt){
+  var l = txt.toLowerCase();
+  return ['done','finished','complete','completed','next','did it',"i'm done",'im done','check','mark','✅'].some(function(w){ return l.indexOf(w)!==-1; });
+}
+
+function callAPI(userMsg, cb){
+  var cur = getCurrentStep();
+  var doneNames = done.map(function(id){ var s=ROUTINE.find(function(x){return x.id===id;}); return s?s.title:''; }).filter(Boolean).join(', ');
+  var remaining = ROUTINE.filter(function(s){ return done.indexOf(s.id)===-1; }).map(function(s){ return 'Step '+s.id+': '+s.title+' ('+s.time+', '+s.duration+')'; }).join('\n');
+  var routineList = ROUTINE.map(function(s){ return 'Step '+s.id+': '+s.emoji+' '+s.title+' — '+s.time+' ('+s.duration+')'; }).join('\n');
+
+  var timeNow = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  var sys = 'You are a warm, Islamic-values-friendly daily routine assistant. The user has a '+ROUTINE.length+'-step daily routine.\n\nCURRENT TIME: '+timeNow+'\n\nFULL ROUTINE:\n'+routineList+'\n\nCOMPLETED TODAY ('+done.length+'/'+ROUTINE.length+'): '+(doneNames||'None yet')+'\nREMAINING:\n'+remaining+'\n\nCURRENT STEP (based on time '+timeNow+'): '+(cur ? 'Step '+cur.id+': '+cur.title+' (scheduled '+cur.time+') — '+cur.tip : 'ALL STEPS DONE! Celebrate warmly.')+'\n\nRULES:\n- Always be aware of the current time and guide accordingly.\n- Be warm, concise, encouraging. Max 2-3 sentences usually.\n- If they say done/next/finished → confirm done, guide to NEXT step.\n- For prayer steps, add a brief warm Islamic note.\n- If a step is overdue, gently mention it.\n- If all done → celebrate, say Alhamdulillah.\n- Never list all steps unless asked "show all" or "full routine".\n- Be natural, use occasional emojis.';
+
+  convoHistory.push({role:'user', content:userMsg});
+
+  fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514', max_tokens:1000, system:sys, messages:convoHistory})
+  }).then(function(r){ return r.json(); }).then(function(data){
+    var reply = (data.content||[]).map(function(b){return b.text||'';}).join('') || "I'm here! Keep going 💪";
+    convoHistory.push({role:'assistant', content:reply});
+    cb(null, reply);
+  }).catch(function(){ cb('error'); });
+}
+
+function processInput(text){
+  addMsg('user', text);
+  document.getElementById('qwrap').innerHTML='';
+  showTyping();
+
+  var cur = getCurrentStep();
+  if(isDoneMsg(text) && cur){
+    done.push(cur.id); saveP(); updateProgress();
+  }
+
+  callAPI(text, function(err, reply){
+    removeTyping();
+    if(err){
+      addMsg('bot', "Connection issue! Keep going — you're doing great 💪");
+      setQuick(["✅ Mark step done","💡 What's my next step?"]);
+      return;
+    }
+    var next = getCurrentStep();
+    var html = '<div>'+reply.replace(/\n/g,'<br>')+'</div>';
+    if(next){
+      html += buildCard(next,'active');
+      setQuick(["✅ Done, next please","💡 Give me a tip","⏰ How long?","📋 Show full routine"]);
+    } else {
+      html += '<div class="step-card" style="background:rgba(58,122,51,0.15);border-color:rgba(58,122,51,0.3)"><div class="step-num done">✓</div><div><div class="step-info-title">All '+ROUTINE.length+' steps complete! 🎉</div><div class="step-info-sub">Alhamdulillah — great day!</div></div></div>';
+      setQuick(["🔄 Reset for tomorrow","💬 How did I do?","📋 Show full routine"]);
+    }
+    addMsg('bot', html, true);
+  });
+}
+
+function sendMsg(){
+  var inp = document.getElementById('inp');
+  var txt = inp.value.trim(); if(!txt) return;
+  inp.value=''; inp.style.height='auto';
+  processInput(txt);
+}
+function handleKey(e){ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg();} }
+function autoResize(el){ el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,90)+'px'; }
+
+function resetRoutine(){
+  if(!confirm("Reset today's progress?")) return;
+  done=[]; convoHistory=[]; saveP(); updateProgress();
+  document.getElementById('chat').innerHTML='';
+  document.getElementById('qwrap').innerHTML='';
+  startSession();
+}
+
+function showToast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},2200);
+}
+
+function startSession(){
+  var now = new Date();
+  var hour = now.getHours();
+  var timeNow = now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  var g = hour<12?'As-salamu alaykum! ☀️':hour<17?'Good afternoon! 🌤️':'Good evening! 🌙';
+
+  // Auto-mark past steps before showing current
+  autoMarkPastSteps();
+
+  var n = done.length;
+  var cur = getCurrentStep();
+  showTyping();
+  setTimeout(function(){
+    removeTyping();
+    var intro;
+    if(n>0 && cur){
+      intro = g+' It\'s '+timeNow+'. You\'ve completed '+n+' steps today. Right now you should be on: <strong>'+cur.emoji+' '+cur.title+'</strong>';
+    } else if(!cur){
+      intro = g+' It\'s '+timeNow+'. You\'ve completed all '+ROUTINE.length+' steps today. Alhamdulillah! 🎉';
+    } else {
+      intro = g+' It\'s '+timeNow+'. Your '+ROUTINE.length+'-step daily routine is ready. Let\'s have a productive and blessed day!';
+    }
+    var html = '<div>'+intro+'</div>';
+    if(cur) html += buildCard(cur,'active');
+    else html += '<div class="step-card" style="background:rgba(58,122,51,0.15);border-color:rgba(58,122,51,0.3)"><div class="step-num done">✓</div><div><div class="step-info-title">All done today! 🎉</div><div class="step-info-sub">Alhamdulillah!</div></div></div>';
+    addMsg('bot', html, true);
+    if(cur) setQuick(["✅ Done, what's next?","💡 Give me a tip","📋 Show full routine","⏭️ Skip this step"]);
+    else setQuick(["🔄 Reset for tomorrow","📋 Review my routine"]);
+  }, 900);
+}
+
+// EDIT SCREEN
+function showEdit(){
+  document.getElementById('chat-screen').classList.remove('active');
+  document.getElementById('edit-screen').classList.add('active');
+  renderEdit();
+}
+function showChat(){
+  document.getElementById('edit-screen').classList.remove('active');
+  document.getElementById('chat-screen').classList.add('active');
+}
+
+function renderEdit(){
+  var list = document.getElementById('edit-list'); list.innerHTML='';
+  ROUTINE.forEach(function(step, i){
+    var card = document.createElement('div'); card.className='edit-card';
+    card.innerHTML = '<div class="edit-card-top">'+
+      '<button class="edit-emoji-btn" onclick="chEmoji('+i+')">'+step.emoji+'</button>'+
+      '<span style="font-size:12px;color:var(--muted)">Step '+(i+1)+'</span></div>'+
+      '<div class="edit-card-fields">'+
+      '<input class="edit-field full" value="'+escHtml(step.title)+'" placeholder="Step name" oninput="ROUTINE['+i+'].title=this.value">'+
+      '<input class="edit-field" value="'+escHtml(step.time)+'" placeholder="Time" oninput="ROUTINE['+i+'].time=this.value">'+
+      '<input class="edit-field" value="'+escHtml(step.duration)+'" placeholder="Duration" oninput="ROUTINE['+i+'].duration=this.value">'+
+      '<textarea class="edit-field full" rows="2" style="resize:none" placeholder="Tip" oninput="ROUTINE['+i+'].tip=this.value">'+escHtml(step.tip)+'</textarea>'+
+      '</div>'+
+      '<div class="edit-card-btns">'+
+      '<button class="del-btn" onclick="delStep('+i+')">🗑 Delete</button>'+
+      (i>0?'<button class="mv-btn" onclick="mvUp('+i+')">↑</button>':'')+
+      (i<ROUTINE.length-1?'<button class="mv-btn" onclick="mvDown('+i+')">↓</button>':'')+
+      '</div>';
+    list.appendChild(card);
+  });
+}
+
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function chEmoji(i){
+  var e=prompt('Enter new emoji:',ROUTINE[i].emoji);
+  if(e&&e.trim()){ ROUTINE[i].emoji=e.trim(); renderEdit(); }
+}
+function delStep(i){
+  if(!confirm('Delete "'+ROUTINE[i].title+'"?')) return;
+  ROUTINE.splice(i,1); ROUTINE.forEach(function(s,idx){s.id=idx+1;}); renderEdit();
+}
+function mvUp(i){ var t=ROUTINE[i-1];ROUTINE[i-1]=ROUTINE[i];ROUTINE[i]=t; renderEdit(); }
+function mvDown(i){ var t=ROUTINE[i+1];ROUTINE[i+1]=ROUTINE[i];ROUTINE[i]=t; renderEdit(); }
+
+function saveAll(){
+  ROUTINE.forEach(function(s,i){s.id=i+1;});
+  saveR(); done=[]; saveP();
+  showToast('✅ Routine saved!');
+  setTimeout(function(){
+    showChat();
+    document.getElementById('chat').innerHTML='';
+    convoHistory=[];
+    updateProgress();
+    startSession();
+  }, 800);
+}
+
+function openModal(){ document.getElementById('modal').classList.add('open'); }
+function closeModal(){
+  document.getElementById('modal').classList.remove('open');
+  ['m-emoji','m-title','m-time','m-dur','m-tip'].forEach(function(id){document.getElementById(id).value='';});
+}
+function addStep(){
+  var emoji=document.getElementById('m-emoji').value.trim()||'⭐';
+  var title=document.getElementById('m-title').value.trim();
+  var time=document.getElementById('m-time').value.trim()||'—';
+  var dur=document.getElementById('m-dur').value.trim()||'—';
+  var tip=document.getElementById('m-tip').value.trim()||'Complete this step mindfully.';
+  if(!title){ alert('Please enter a step name.'); return; }
+  ROUTINE.push({id:ROUTINE.length+1, emoji:emoji, title:title, time:time, duration:dur, tip:tip});
+  closeModal(); renderEdit(); showToast('Step added!');
+}
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+
+load(); autoMarkPastSteps(); updateProgress(); startSession();
+</script>
+</body>
+</html>
