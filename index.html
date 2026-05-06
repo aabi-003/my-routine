@@ -331,6 +331,72 @@ function setQuick(opts){
   });
 }
 
+// Prayer name aliases for matching
+var PRAYER_ALIASES = {
+  'fajar':  'Fajar Prayer',
+  'fajr':   'Fajar Prayer',
+  'fajer':  'Fajar Prayer',
+  'duhar':  'Duhar Prayer',
+  'dhuhr':  'Duhar Prayer',
+  'zuhar':  'Duhar Prayer',
+  'zuhr':   'Duhar Prayer',
+  'zahur':  'Duhar Prayer',
+  'zahoor': 'Duhar Prayer',
+  'asar':   'Asar Prayer',
+  'asr':    'Asar Prayer',
+  'aser':   'Asar Prayer',
+  'maghrib':'Maghrib Prayer',
+  'magrib': 'Maghrib Prayer',
+  'maghreb':'Maghrib Prayer',
+  'isha':   'Isha Prayer',
+  'isha':   'Isha Prayer'
+};
+
+// Check if message is asking about a prayer time
+function detectPrayerQuery(txt){
+  var l = txt.toLowerCase();
+  for(var key in PRAYER_ALIASES){
+    if(l.indexOf(key) !== -1) return PRAYER_ALIASES[key];
+  }
+  return null;
+}
+
+// Build a smart local answer about a prayer's status
+function getPrayerAnswer(prayerTitle){
+  var now = nowMins();
+  var step = ROUTINE.find(function(s){ return s.title === prayerTitle; });
+  if(!step) return null;
+
+  var prayerMins = timeToMins(step.time);
+  var isDone = done.indexOf(step.id) !== -1;
+
+  // find next prayer after this one
+  var idx = ROUTINE.indexOf(step);
+  var nextPrayerEnd = -1;
+  for(var i=idx+1; i<ROUTINE.length; i++){
+    var ns = timeToMins(ROUTINE[i].time);
+    if(ns !== -1){ nextPrayerEnd = ns; break; }
+  }
+
+  var isCurrentlyTime = (prayerMins <= now) && (nextPrayerEnd === -1 || now < nextPrayerEnd);
+
+  if(isDone){
+    return '✅ You\'ve already prayed <strong>'+step.emoji+' '+step.title+'</strong> today (scheduled '+step.time+'). JazakAllah Khair! Keep it up 🤲';
+  } else if(isCurrentlyTime){
+    return '🔔 It\'s time for <strong>'+step.emoji+' '+step.title+'</strong> right NOW ('+step.time+')! Please stop what you\'re doing, perform wudu, and pray. Don\'t delay — Allahumma barik! 🙏';
+  } else if(prayerMins > now){
+    // future prayer
+    var diffMins = prayerMins - now;
+    var hrs = Math.floor(diffMins/60);
+    var mins = diffMins % 60;
+    var timeLeft = hrs > 0 ? hrs+'h '+mins+'m' : mins+' minutes';
+    return '⏳ <strong>'+step.emoji+' '+step.title+'</strong> is coming up at <strong>'+step.time+'</strong> — that\'s in '+timeLeft+'. Be ready for it InshAllah! 🕌';
+  } else {
+    // past and not done
+    return '⚠️ <strong>'+step.emoji+' '+step.title+'</strong> was scheduled at '+step.time+' and it looks like it may have passed. Please pray it as Qaza if you haven\'t yet. 🤲';
+  }
+}
+
 function isDoneMsg(txt){
   var l = txt.toLowerCase();
   return ['done','finished','complete','completed','next','did it',"i'm done",'im done','check','mark','✅'].some(function(w){ return l.indexOf(w)!==-1; });
@@ -343,13 +409,16 @@ function callAPI(userMsg, cb){
   var routineList = ROUTINE.map(function(s){ return 'Step '+s.id+': '+s.emoji+' '+s.title+' — '+s.time+' ('+s.duration+')'; }).join('\n');
 
   var timeNow = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  var sys = 'You are a warm, Islamic-values-friendly daily routine assistant. The user has a '+ROUTINE.length+'-step daily routine.\n\nCURRENT TIME: '+timeNow+'\n\nFULL ROUTINE:\n'+routineList+'\n\nCOMPLETED TODAY ('+done.length+'/'+ROUTINE.length+'): '+(doneNames||'None yet')+'\nREMAINING:\n'+remaining+'\n\nCURRENT STEP (based on time '+timeNow+'): '+(cur ? 'Step '+cur.id+': '+cur.title+' (scheduled '+cur.time+') — '+cur.tip : 'ALL STEPS DONE! Celebrate warmly.')+'\n\nRULES:\n- Always be aware of the current time and guide accordingly.\n- Be warm, concise, encouraging. Max 2-3 sentences usually.\n- If they say done/next/finished → confirm done, guide to NEXT step.\n- For prayer steps, add a brief warm Islamic note.\n- If a step is overdue, gently mention it.\n- If all done → celebrate, say Alhamdulillah.\n- Never list all steps unless asked "show all" or "full routine".\n- Be natural, use occasional emojis.';
+  var sys = 'You are a warm, Islamic-values-friendly daily routine assistant. The user has a '+ROUTINE.length+'-step daily routine.\n\nCURRENT TIME: '+timeNow+'\n\nFULL ROUTINE:\n'+routineList+'\n\nCOMPLETED TODAY ('+done.length+'/'+ROUTINE.length+'): '+(doneNames||'None yet')+'\nREMAINING:\n'+remaining+'\n\nCURRENT STEP (based on time '+timeNow+'): '+(cur ? 'Step '+cur.id+': '+cur.title+' (scheduled '+cur.time+') — '+cur.tip : 'ALL STEPS DONE! Celebrate warmly.')+'\n\nRULES:\n- Always be aware of the current time and guide accordingly.\n- Be warm, concise, encouraging. Max 2-3 sentences usually.\n- If they say done/next/finished → confirm done, guide to NEXT step.\n- For prayer time questions: check if that prayer is already done (say done), currently time (say pray NOW), or future (say exact time and countdown). Be specific, never generic.\n- For prayer steps, add a brief warm Islamic note.\n- If a step is overdue, gently mention it.\n- If all done → celebrate, say Alhamdulillah.\n- Never list all steps unless asked "show all" or "full routine".\n- Be natural, use occasional emojis.';
 
   convoHistory.push({role:'user', content:userMsg});
 
   fetch('https://api.anthropic.com/v1/messages', {
     method:'POST',
-    headers:{'Content-Type':'application/json'},
+    headers:{
+      'Content-Type':'application/json',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
     body:JSON.stringify({model:'claude-sonnet-4-20250514', max_tokens:1000, system:sys, messages:convoHistory})
   }).then(function(r){ return r.json(); }).then(function(data){
     var reply = (data.content||[]).map(function(b){return b.text||'';}).join('') || "I'm here! Keep going 💪";
@@ -361,13 +430,27 @@ function callAPI(userMsg, cb){
 function processInput(text){
   addMsg('user', text);
   document.getElementById('qwrap').innerHTML='';
-  showTyping();
 
   var cur = getCurrentStep();
   if(isDoneMsg(text) && cur){
     done.push(cur.id); saveP(); updateProgress();
   }
 
+  // Smart local answer for prayer time questions — no API needed
+  var prayerQuery = detectPrayerQuery(text);
+  if(prayerQuery && (text.toLowerCase().indexOf('when')!==-1 || text.toLowerCase().indexOf('time')!==-1 || text.toLowerCase().indexOf('is')!==-1)){
+    var answer = getPrayerAnswer(prayerQuery);
+    if(answer){
+      var next = getCurrentStep();
+      var html = '<div>'+answer+'</div>';
+      if(next) html += buildCard(next,'active');
+      addMsg('bot', html, true);
+      setQuick(["✅ Done, next please","🙏 Show all prayers","📋 Show full routine","💡 What now?"]);
+      return;
+    }
+  }
+
+  showTyping();
   callAPI(text, function(err, reply){
     removeTyping();
     if(err){
